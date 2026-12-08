@@ -220,7 +220,7 @@ st.markdown(
     "Data provided by [SportStatsAPI](https://sportstatsapi.com/)"
 )
 
-if st.button("Fetch today's football fixtures"):
+if st.button("Fetch today's football fixtures", key="fetch_todays_football_fixtures"):
     api_key = st.secrets.get("SPORTSTATS_KEY", "")
 
     if not api_key:
