@@ -201,14 +201,23 @@ if st.button(
                     rows = []
 
                     for match in matches:
-                        rows.append({
-                            "Competition": match.get("league_name", ""),
-                            "Home Team": match.get("home_team", {}).get("name", ""),
-                            "Away Team": match.get("away_team", {}).get("name", ""),
-                            "API Date": match.get("start_date", ""),
-                            "API Time": match.get("start_time", ""),
-                            "Status": match.get("status", "")
-                        })
+                    kickoff_utc = datetime.strptime(
+    f"{match.get('start_date', '')} {match.get('start_time', '')}",
+    "%Y-%m-%d %H:%M"
+).replace(tzinfo=timezone.utc)
+
+kickoff_nigeria = kickoff_utc.astimezone(NIGERIA_TZ)
+
+rows.append({
+    "Competition": match.get("league_name", ""),
+    "Home Team": match.get("home_team", {}).get("name", ""),
+    "Away Team": match.get("away_team", {}).get("name", ""),
+    "Nigeria Date": kickoff_nigeria.strftime("%Y-%m-%d"),
+    "Nigeria Time": kickoff_nigeria.strftime("%I:%M %p"),
+    "Status": match.get("status", ""),
+    "Status Code": match.get("status_code", "")
+})    
+                        
 
                     st.success(
                         f"Retrieved {len(rows)} fixtures for {today} (Nigeria date)."
