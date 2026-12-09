@@ -201,7 +201,6 @@ if st.button(
                     rows = []
 
                     for match in matches:
-                                        for match in matches:
                         kickoff_utc = datetime.strptime(
                             f"{match.get('start_date', '')} {match.get('start_time', '')}",
                             "%Y-%m-%d %H:%M"
