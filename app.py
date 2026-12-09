@@ -149,6 +149,358 @@ with tabs[4]:
     st.table(pd.DataFrame(stages, columns=["Component", "Status"]))
     st.warning("Do not use this starter version to place bets. It does not generate or validate betting predictions.")
 
+with tabs[5]:
+    import math
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+    from urllib.parse import urlencode
+    from urllib.request import Request, urlopen
+    from urllib.error import HTTPError, URLError
+
+    st.subheader("⚽ MatchIQ Football Prediction Engine")
+
+    st.caption(
+        "Experimental statistical model using SportStatsAPI "
+        "fixtures and recent completed results."
+    )
+
+    st.info(
+        "This first version calculates preliminary probabilities. "
+        "It does not yet generate verified betting recommendations."
+    )
+
+    st.markdown(
+        "Data provided by [SportStatsAPI](https://sportstatsapi.com/)"
+    )
+
+    if st.button(
+        "Scan and analyse today's fixtures",
+        key="matchiq_prediction_scan"
+    ):
+        api_key = st.secrets.get("SPORTSTATS_KEY", "")
+
+        if not api_key:
+            st.error("SPORTSTATS_KEY is missing from Streamlit Secrets.")
+
+        else:
+            try:
+                nigeria_tz = ZoneInfo("Africa/Lagos")
+                today = datetime.now(nigeria_tz).date()
+                yesterday = today - timedelta(days=1)
+                history_start = today - timedelta(days=30)
+
+                base_url = "https://api.sportstatsapi.com/api/v1"
+
+                def get_match_data(params):
+                    query = urlencode(params)
+                    request = Request(
+                        f"{base_url}/soccer/matches?{query}",
+                        headers={
+                            "Authorization": f"Bearer {api_key}"
+                        }
+                    )
+
+                    with urlopen(request, timeout=30) as response:
+                        payload = json.loads(
+                            response.read().decode("utf-8")
+                        )
+
+                    if not payload.get("success"):
+                        raise ValueError(
+                            "SportStatsAPI did not confirm a successful response."
+                        )
+
+                    return payload.get("data", [])
+
+                with st.spinner("Scanning fixtures and recent results..."):
+
+                    fixtures = get_match_data({
+                        "date": today.isoformat(),
+                        "limit": 100
+                    })
+
+                    history = get_match_data({
+                        "date_from": history_start.isoformat(),
+                        "date_to": yesterday.isoformat(),
+                        "limit": 100,
+                        "order": "desc"
+                    })
+
+                st.success(
+                    f"Retrieved {len(fixtures)} fixtures and "
+                    f"{len(history)} recent match records."
+                )
+
+                team_history = {}
+
+                def add_team_result(name, scored, conceded):
+                    if not name:
+                        return
+
+                    key = name.strip().lower()
+
+                    if key not in team_history:
+                        team_history[key] = []
+
+                    if len(team_history[key]) < 8:
+                        team_history[key].append(
+                            (scored, conceded)
+                        )
+
+                excluded_statuses = [
+                    "live", "in_play", "suspended",
+                    "postponed", "cancelled", "abandoned",
+                    "not_started", "scheduled"
+                ]
+
+                for match in history:
+                    home = match.get("home_team") or {}
+                    away = match.get("away_team") or {}
+
+                    home_name = home.get("name", "")
+                    away_name = away.get("name", "")
+
+                    home_score = home.get("score")
+                    away_score = away.get("score")
+
+                    status = str(
+                        match.get("status_code", "")
+                    ).lower()
+
+                    match_date = str(
+                        match.get("start_date", "")
+                    )[:10]
+
+                    if any(s in status for s in excluded_statuses):
+                        continue
+
+                    if not match_date or match_date >= today.isoformat():
+                        continue
+
+                    if home_score is None or away_score is None:
+                        continue
+
+                    try:
+                        hs = int(home_score)
+                        aws = int(away_score)
+                    except (TypeError, ValueError):
+                        continue
+
+                    add_team_result(home_name, hs, aws)
+                    add_team_result(away_name, aws, hs)
+
+                def poisson_probability(lam, goals):
+                    return (
+                        math.exp(-lam)
+                        * (lam ** goals)
+                        / math.factorial(goals)
+                    )
+
+                def analyse_match(home_name, away_name):
+
+                    home_data = team_history.get(
+                        home_name.strip().lower(), []
+                    )
+
+                    away_data = team_history.get(
+                        away_name.strip().lower(), []
+                    )
+
+                    home_count = len(home_data)
+                    away_count = len(away_data)
+
+                    if home_count < 4 or away_count < 4:
+                        return {
+                            "Home sample": home_count,
+                            "Away sample": away_count,
+                            "Over 1.5 %": "—",
+                            "Over 2.5 %": "—",
+                            "BTTS %": "—",
+                            "Home win %": "—",
+                            "Draw %": "—",
+                            "Away win %": "—",
+                            "Data quality": "Insufficient data",
+                            "_rank": -1
+                        }
+
+                    home_scored = sum(
+                        x[0] for x in home_data
+                    ) / home_count
+
+                    home_conceded = sum(
+                        x[1] for x in home_data
+                    ) / home_count
+
+                    away_scored = sum(
+                        x[0] for x in away_data
+                    ) / away_count
+
+                    away_conceded = sum(
+                        x[1] for x in away_data
+                    ) / away_count
+
+                    expected_home = min(
+                        4.5, max(
+                            0.1,
+                            (home_scored + away_conceded) / 2
+                        )
+                    )
+
+                    expected_away = min(
+                        4.5, max(
+                            0.1,
+                            (away_scored + home_conceded) / 2
+                        )
+                    )
+
+                    home_probs = [
+                        poisson_probability(expected_home, i)
+                        for i in range(11)
+                    ]
+
+                    away_probs = [
+                        poisson_probability(expected_away, i)
+                        for i in range(11)
+                    ]
+
+                    over_15 = 1 - sum(
+                        poisson_probability(
+                            expected_home + expected_away, i
+                        )
+                        for i in range(2)
+                    )
+
+                    over_25 = 1 - sum(
+                        poisson_probability(
+                            expected_home + expected_away, i
+                        )
+                        for i in range(3)
+                    )
+
+                    btts = (
+                        (1 - math.exp(-expected_home))
+                        * (1 - math.exp(-expected_away))
+                    )
+
+                    home_win = sum(
+                        home_probs[h] * away_probs[a]
+                        for h in range(11)
+                        for a in range(11)
+                        if h > a
+                    )
+
+                    draw = sum(
+                        home_probs[i] * away_probs[i]
+                        for i in range(11)
+                    )
+
+                    away_win = max(
+                        0, 1 - home_win - draw
+                    )
+
+                    def percent(value):
+                        return f"{value * 100:.1f}%"
+
+                    return {
+                        "Home sample": home_count,
+                        "Away sample": away_count,
+                        "Over 1.5 %": percent(over_15),
+                        "Over 2.5 %": percent(over_25),
+                        "BTTS %": percent(btts),
+                        "Home win %": percent(home_win),
+                        "Draw %": percent(draw),
+                        "Away win %": percent(away_win),
+                        "Data quality": "Preliminary",
+                        "_rank": over_15
+                    }
+
+                results = []
+
+                for match in fixtures:
+                    status = str(
+                        match.get("status_code", "")
+                    ).lower()
+
+                    if any(s in status for s in [
+                        "live", "in_play", "finished",
+                        "suspended", "postponed",
+                        "cancelled", "abandoned"
+                    ]):
+                        continue
+
+                    home = match.get("home_team") or {}
+                    away = match.get("away_team") or {}
+
+                    home_name = home.get("name", "")
+                    away_name = away.get("name", "")
+
+                    if not home_name or not away_name:
+                        continue
+
+                    analysis = analyse_match(
+                        home_name, away_name
+                    )
+
+                    results.append({
+                        "Competition": match.get("league_name", ""),
+                        "Fixture": f"{home_name} vs {away_name}",
+                        **analysis
+                    })
+
+                if results:
+                    result_df = pd.DataFrame(results)
+
+                    result_df = result_df.sort_values(
+                        "_rank",
+                        ascending=False
+                    ).drop(columns=["_rank"])
+
+                    st.subheader("Today's analysis")
+
+                    st.dataframe(
+                        result_df,
+                        use_container_width=True,
+                        hide_index=True
+                    )
+
+                    qualified = sum(
+                        1 for r in results
+                        if r["Data quality"] == "Preliminary"
+                    )
+
+                    st.metric(
+                        "Fixtures with sufficient initial data",
+                        qualified
+                    )
+
+                else:
+                    st.warning(
+                        "No upcoming fixtures were available for analysis."
+                    )
+
+                st.caption(
+                    "The first model uses recent scoring averages "
+                    "and independent Poisson estimates. It has not "
+                    "yet been backtested or calibrated."
+                )
+
+            except HTTPError as error:
+                st.error(
+                    f"API HTTP error: {error.code}. "
+                    "Check your plan and request allowance."
+                )
+
+            except URLError:
+                st.error(
+                    "Could not connect to SportStatsAPI. "
+                    "Check your internet connection."
+                )
+
+            except Exception as error:
+                st.error(
+                    f"Prediction engine error: {error}"
+                )
+
 
 # MATCHIQ: REAL FOOTBALL FIXTURE CONNECTION
 import json
