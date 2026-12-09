@@ -40,7 +40,14 @@ st.info(
     "No sample prediction is presented as a real recommendation."
 )
 
-tabs = st.tabs(["Overview", "Import fixtures", "Prediction tracker", "Performance", "Build status"])
+tabs = st.tabs([
+    "Overview",
+    "Import fixtures",
+    "Prediction tracker",
+    "Performance",
+    "Build status",
+    "Football Predictions"
+])
 
 with tabs[0]:
     predictions = load_predictions()
