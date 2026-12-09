@@ -217,14 +217,7 @@ if st.button(
                             "Status": match.get("status", ""),
                             "Status Code": match.get("status_code", "")
                         })
-    "Competition": match.get("league_name", ""),
-    "Home Team": match.get("home_team", {}).get("name", ""),
-    "Away Team": match.get("away_team", {}).get("name", ""),
-    "Nigeria Date": kickoff_nigeria.strftime("%Y-%m-%d"),
-    "Nigeria Time": kickoff_nigeria.strftime("%I:%M %p"),
-    "Status": match.get("status", ""),
-    "Status Code": match.get("status_code", "")
-})    
+    
                         
 
                     st.success(
