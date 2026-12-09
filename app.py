@@ -213,8 +213,8 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from datetime import date as current_date
 
-st.divider()
-st.subheader("⚽ Live Football Fixtures")
+
+
 
 st.markdown(
     "Data provided by [SportStatsAPI](https://sportstatsapi.com/)"
