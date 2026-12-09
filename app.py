@@ -142,11 +142,15 @@ with tabs[4]:
     st.table(pd.DataFrame(stages, columns=["Component", "Status"]))
     st.warning("Do not use this starter version to place bets. It does not generate or validate betting predictions.")
 
+
 # MATCHIQ: REAL FOOTBALL FIXTURE CONNECTION
 import json
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
-from datetime import date as current_date
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+NIGERIA_TZ = ZoneInfo("Africa/Lagos")
 
 st.divider()
 st.subheader("⚽ Live Football Fixtures")
@@ -155,14 +159,19 @@ st.markdown(
     "Data provided by [SportStatsAPI](https://sportstatsapi.com/)"
 )
 
-if st.button("Fetch today's football fixtures"):
+if st.button(
+    "Fetch today's football fixtures",
+    key="fetch_todays_football_fixtures"
+):
     api_key = st.secrets.get("SPORTSTATS_KEY", "")
 
     if not api_key:
         st.error("SPORTSTATS_KEY is missing from Streamlit Secrets.")
+
     else:
         try:
-            today = current_date.today().isoformat()
+            today = datetime.now(NIGERIA_TZ).date().isoformat()
+
             url = (
                 "https://api.sportstatsapi.com/api/v1/"
                 f"soccer/matches?date={today}&limit=100"
@@ -176,10 +185,15 @@ if st.button("Fetch today's football fixtures"):
             )
 
             with urlopen(request, timeout=30) as response:
-                result = json.loads(response.read().decode("utf-8"))
+                result = json.loads(
+                    response.read().decode("utf-8")
+                )
 
             if not result.get("success"):
-                st.error("The provider did not confirm a successful response.")
+                st.error(
+                    "The provider did not confirm a successful response."
+                )
+
             else:
                 matches = result.get("data", [])
 
@@ -191,84 +205,40 @@ if st.button("Fetch today's football fixtures"):
                             "Competition": match.get("league_name", ""),
                             "Home Team": match.get("home_team", {}).get("name", ""),
                             "Away Team": match.get("away_team", {}).get("name", ""),
-                            "Date": match.get("start_date", ""),
-                            "Time": match.get("start_time", ""),
+                            "API Date": match.get("start_date", ""),
+                            "API Time": match.get("start_time", ""),
                             "Status": match.get("status", "")
                         })
 
-                    st.success(f"Retrieved {len(rows)} real football fixtures.")
-                    st.dataframe(pd.DataFrame(rows), use_container_width=True)
+                    st.success(
+                        f"Retrieved {len(rows)} fixtures for {today} (Nigeria date)."
+                    )
+
+                    st.caption(
+                        "Kickoff times are currently shown as supplied by "
+                        "the API. We must verify the provider's timezone "
+                        "before converting them."
+                    )
+
+                    st.dataframe(
+                        pd.DataFrame(rows),
+                        use_container_width=True
+                    )
+
                 else:
-                    st.info("No football fixtures were returned for today.")
+                    st.info(
+                        f"No football fixtures returned for {today}."
+                    )
 
         except HTTPError as error:
-            st.error(f"API HTTP error: {error.code}. Check your key and plan.")
-        except URLError:
-            st.error("Could not reach the sports data provider. Check your connection.")
-        except Exception as error:
-            st.error(f"Unexpected error: {error}")
-# MATCHIQ: REAL FOOTBALL FIXTURE CONNECTION
-import json
-from urllib.request import Request, urlopen
-from urllib.error import HTTPError, URLError
-from datetime import date as current_date
-
-
-
-
-st.markdown(
-    "Data provided by [SportStatsAPI](https://sportstatsapi.com/)"
-)
-
-if st.button("Fetch today's football fixtures", key="fetch_todays_football_fixtures"):
-    api_key = st.secrets.get("SPORTSTATS_KEY", "")
-
-    if not api_key:
-        st.error("SPORTSTATS_KEY is missing from Streamlit Secrets.")
-    else:
-        try:
-            today = current_date.today().isoformat()
-            url = (
-                "https://api.sportstatsapi.com/api/v1/"
-                f"soccer/matches?date={today}&limit=100"
+            st.error(
+                f"API HTTP error: {error.code}. Check your key and plan."
             )
 
-            request = Request(
-                url,
-                headers={
-                    "Authorization": f"Bearer {api_key}"
-                }
+        except URLError:
+            st.error(
+                "Could not reach the sports data provider. Check your connection."
             )
 
-            with urlopen(request, timeout=30) as response:
-                result = json.loads(response.read().decode("utf-8"))
-
-            if not result.get("success"):
-                st.error("The provider did not confirm a successful response.")
-            else:
-                matches = result.get("data", [])
-
-                if matches:
-                    rows = []
-
-                    for match in matches:
-                        rows.append({
-                            "Competition": match.get("league_name", ""),
-                            "Home Team": match.get("home_team", {}).get("name", ""),
-                            "Away Team": match.get("away_team", {}).get("name", ""),
-                            "Date": match.get("start_date", ""),
-                            "Time": match.get("start_time", ""),
-                            "Status": match.get("status", "")
-                        })
-
-                    st.success(f"Retrieved {len(rows)} real football fixtures.")
-                    st.dataframe(pd.DataFrame(rows), use_container_width=True)
-                else:
-                    st.info("No football fixtures were returned for today.")
-
-        except HTTPError as error:
-            st.error(f"API HTTP error: {error.code}. Check your key and plan.")
-        except URLError:
-            st.error("Could not reach the sports data provider. Check your connection.")
         except Exception as error:
             st.error(f"Unexpected error: {error}")
