@@ -220,7 +220,7 @@ with tabs[5]:
                         "limit": 100
                     })
 
-                                        history = get_match_data({
+                    history = get_match_data({
                         "date_from": history_start.isoformat(),
                         "date_to": today.isoformat(),
                         "status": "finished",
