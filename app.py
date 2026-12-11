@@ -300,18 +300,18 @@ with tabs[5]:
 
                     add_team_result(home_name, hs, aws)
                     add_team_result(away_name, aws, hs)
-              st.write("HISTORICAL DATA CHECK")
-st.write("Historical matches received:", len(history))
-st.write("Teams found:", len(team_history))
+               st.write("HISTORICAL DATA CHECK")
+               st.write("Historical matches received:", len(history))
+               st.write("Teams found:", len(team_history))
 
-st.write(
-    "Teams with most historical records:",
-    sorted(
-        [(name, len(records)) for name, records in team_history.items()],
-        key=lambda x: x[1],
-        reverse=True
-    )[:15]
-)
+               st.write(
+              "Teams with most historical records:",
+              sorted(
+              [(name, len(records)) for name, records in team_history.items()],
+              key=lambda x: x[1],
+              reverse=True
+              )[:15]
+               )
                 def poisson_probability(lam, goals):
                     return (
                         math.exp(-lam)
