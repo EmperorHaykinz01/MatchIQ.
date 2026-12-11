@@ -234,6 +234,16 @@ with tabs[5]:
 
                 team_history = {}
 
+                with st.expander("Inspect historical API data"):
+                    if history:
+                        st.write("Fields returned by the API:")
+                        st.write(list(history[0].keys()))
+
+                        st.write("First historical match record:")
+                        st.json(history[0])
+                    else:
+                        st.warning("No historical match records returned.")
+
                 def add_team_result(name, scored, conceded):
                     if not name:
                         return
