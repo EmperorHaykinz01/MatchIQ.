@@ -276,7 +276,7 @@ with tabs[5]:
                     away_score = away.get("score")
 
                     status = str(
-                        match.get("status_code", "")
+                        match.get("status", "")
                     ).lower()
 
                     match_date = str(
@@ -430,7 +430,7 @@ with tabs[5]:
 
                 for match in fixtures:
                     status = str(
-                        match.get("status_code", "")
+                        match.get("status", "")
                     ).lower()
 
                     if any(s in status for s in [
